@@ -37,13 +37,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
-  (double, double, int) dco_decode_record_f_64_f_64_i_32(dynamic raw);
+  (double, double, int, int, int) dco_decode_record_f_64_f_64_i_32_u_32_u_32(
+    dynamic raw,
+  );
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
-  U8Array16384 dco_decode_u_8_array_16384(dynamic raw);
+  U8Array65536 dco_decode_u_8_array_65536(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
@@ -70,15 +75,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
-  (double, double, int) sse_decode_record_f_64_f_64_i_32(
+  (double, double, int, int, int) sse_decode_record_f_64_f_64_i_32_u_32_u_32(
     SseDeserializer deserializer,
   );
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
-  U8Array16384 sse_decode_u_8_array_16384(SseDeserializer deserializer);
+  U8Array65536 sse_decode_u_8_array_65536(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
@@ -108,16 +116,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_record_f_64_f_64_i_32(
-    (double, double, int) self,
+  void sse_encode_record_f_64_f_64_i_32_u_32_u_32(
+    (double, double, int, int, int) self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_u_8_array_16384(U8Array16384 self, SseSerializer serializer);
+  void sse_encode_u_8_array_65536(U8Array65536 self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);

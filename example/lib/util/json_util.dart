@@ -1,7 +1,9 @@
 import 'package:fpdart/fpdart.dart';
 
 extension JsonUtil on Map<String, dynamic>? {
-  Either<JsonFailure, T> fromJson<T>(T Function(Map<String, dynamic>) fromJson) {
+  Either<JsonFailure, T> fromJson<T>(
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
     try {
       final x = this;
       if (x == null) {

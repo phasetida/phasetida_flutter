@@ -1,4 +1,3 @@
-
 part of 'shell.dart';
 
 String _formatTime(double? time) {

@@ -1,5 +1,17 @@
 part of 'simulator.dart';
 
+const int _kTap = 0;
+const int _kTapHighlight = 1;
+const int _kDrag = 2;
+const int _kDragHighlight = 3;
+const int _kFlick = 4;
+const int _kFlickHighlight = 5;
+const int _kHoldHead = 6;
+const int _kHoldHeadHighlight = 7;
+const int _kHoldBody = 8;
+const int _kHoldBodyHighlight = 9;
+const int _kHoldEnd = 10;
+
 class PainterController {
   double? logTime;
   int? logCombo;
@@ -25,38 +37,28 @@ class PainterController {
   bool _paused = false;
   bool _auto = true;
   bool _showHighlight = true;
+  bool _blockAreaDebug = false;
 
-  final ui.Image tapImage;
-  final ui.Image tapHighlightImage;
-  final ui.Image dragImage;
-  final ui.Image dragHighlightImage;
-  final ui.Image flickImage;
-  final ui.Image flickHighlightImage;
-  final ui.Image holdHeadImage;
-  final ui.Image holdHeadHighlightImage;
-  final ui.Image holdBodyImage;
-  final ui.Image holdBodyHighlightImage;
-  final ui.Image holdEndImage;
-  final List<ui.Image> splashImages;
-  final List<ui.Image> clickImages;
+  final double holdHeadHeight;
+  final double holdHeadHighlightHeight;
+  final double holdEndHeight;
+  final double holdEndHighlightHeight;
+
+  final SpriteAtlas noteAtlas;
+  final SpriteAtlas clickAtlas;
+  final SpriteAtlas splashAtlas;
   final double offset;
 
   void Function(int, int, int) soundTick;
 
   PainterController({
-    required this.tapImage,
-    required this.tapHighlightImage,
-    required this.dragImage,
-    required this.dragHighlightImage,
-    required this.flickImage,
-    required this.flickHighlightImage,
-    required this.holdHeadImage,
-    required this.holdHeadHighlightImage,
-    required this.holdBodyImage,
-    required this.holdBodyHighlightImage,
-    required this.holdEndImage,
-    required this.splashImages,
-    required this.clickImages,
+    required this.holdHeadHeight,
+    required this.holdHeadHighlightHeight,
+    required this.holdEndHeight,
+    required this.holdEndHighlightHeight,
+    required this.noteAtlas,
+    required this.clickAtlas,
+    required this.splashAtlas,
     required this.offset,
     required this.soundTick,
   });
@@ -69,11 +71,10 @@ class PainterController {
   void setNoteScale(double noteScale) {
     _noteScale = noteScale;
     phasetida.loadImageOffset(
-      holdHeadHeight: holdHeadImage.height.toDouble() * _noteScale,
-      holdHeadHighlightHeight:
-          holdHeadHighlightImage.height.toDouble() * _noteScale,
-      holdEndHeight: holdEndImage.height.toDouble() * _noteScale,
-      holdEndHighlightHeight: holdEndImage.height.toDouble() * _noteScale,
+      holdHeadHeight: holdHeadHeight * _noteScale,
+      holdHeadHighlightHeight: holdHeadHighlightHeight * _noteScale,
+      holdEndHeight: holdEndHeight * _noteScale,
+      holdEndHighlightHeight: holdEndHighlightHeight * _noteScale,
     );
   }
 
@@ -115,34 +116,40 @@ class _Painter extends CustomPainter {
 
   late final ui.Paint _linePainter;
   late final ui.Paint _backgroundPainter;
-  late final ui.Paint _notePainter;
-  late final ui.Paint _perfectPaint;
-  late final ui.Paint _goodPaint;
   late final ui.Paint _clickPaint;
+  late final ui.Paint _noteAtlasPaint;
+  late final ui.Paint _clickAtlasPaint;
+  late final ui.Paint _splashAtlasPaint;
+  late final ui.Paint _blockAreaDisablePaint;
+  late final ui.Paint _blockReadyPaint;
+  late final ui.Paint _blockAreaActivePaint;
+  late final ui.Paint _pointPaint;
+
+  final int _whiteArgb = Color.fromARGB(255, 255, 255, 255).toARGB32();
+  final int _perfectArgb = Color.fromARGB(255, 255, 254, 183).toARGB32();
+  final int _goodArgb = Color.fromARGB(255, 168, 239, 246).toARGB32();
+  final int _blockAreaStokeArgb = Color.fromARGB(188, 233, 172, 172).toARGB32();
+  final int _lineArgb = Color.fromARGB(255, 255, 254, 183).toARGB32();
 
   final PainterController controller;
 
   _Painter({required this.controller}) {
     _linePainter = ui.Paint();
-    _linePainter.color = Color.fromARGB(255, 255, 254, 183);
-    _backgroundPainter = ui.Paint();
-    _backgroundPainter.style = PaintingStyle.fill;
-    _backgroundPainter.color = Color.fromARGB(255, 0, 0, 0);
-    _notePainter = ui.Paint();
-    _perfectPaint = ui.Paint();
-    _perfectPaint.colorFilter = ColorFilter.mode(
-      Color.fromARGB(255, 255, 254, 183),
-      BlendMode.modulate,
-    );
-    _goodPaint = ui.Paint();
-    _goodPaint.colorFilter = ColorFilter.mode(
-      Color.fromARGB(255, 168, 239, 246),
-      BlendMode.modulate,
-    );
-    _clickPaint = ui.Paint();
-    _clickPaint.color = Color.fromARGB(128, 255, 255, 255);
-    _clickPaint.style = PaintingStyle.stroke;
-    _clickPaint.strokeWidth = 5;
+    _backgroundPainter = ui.Paint()
+      ..style = PaintingStyle.fill
+      ..color = Color.fromARGB(255, 0, 0, 0);
+    _clickPaint = ui.Paint()
+      ..color = Color.fromARGB(128, 255, 255, 255)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    _noteAtlasPaint = ui.Paint()..shader = controller.noteAtlas.shader;
+    _clickAtlasPaint = ui.Paint()..shader = controller.clickAtlas.shader;
+    _splashAtlasPaint = ui.Paint()..shader = controller.splashAtlas.shader;
+    _blockAreaActivePaint = ui.Paint()..color = Color.fromARGB(150, 255, 0, 0);
+    _blockAreaDisablePaint = ui.Paint()
+      ..color = Color.fromARGB(100, 213, 99, 99);
+    _blockReadyPaint = ui.Paint()..color = Color.fromARGB(128, 213, 99, 99);
+    _pointPaint = ui.Paint();
   }
 
   @override
@@ -156,23 +163,21 @@ class _Painter extends CustomPainter {
             (now - controller._startTime) * controller._speed) -
         controller.offset;
     final deltaTime = max(time - controller._lastTime, 0.0);
-    final bufferWrapper = phasetida.tickLines(
+    final buffer = phasetida.tickLines(
       timeInSecond: time,
       deltaTimeInSecond: deltaTime,
       auto: controller._auto,
     );
     controller._lastTime = time;
+
     final (pw, ph) = viewport.project(
       controller.worldWidth,
       controller.worldHeight,
     );
-
     canvas.drawRect(Rect.fromLTWH(0, 0, pw, ph), _backgroundPainter);
     canvas.clipRect(Rect.fromLTWH(0, 0, pw, ph));
-    final reader = ByteDataReader(endian: Endian.little);
-    _linePainter.strokeWidth = viewport.projectSize(10.0);
-    reader.add(bufferWrapper.inner);
 
+    _linePainter.strokeWidth = viewport.projectSize(10.0);
     final noteScale = viewport.projectSize(
       controller.globalScale * controller._noteScale,
     );
@@ -182,144 +187,429 @@ class _Painter extends CustomPainter {
     final splashScale = viewport.projectSize(
       controller.splashScale * controller.globalScale,
     );
+
+    final data = ByteData.sublistView(buffer.inner);
+    var offset = 0;
+    final noteBatch = _SpriteBatch();
+    final clickBatch = _SpriteBatch();
+    final splashBatch = _SpriteBatch();
+    final blockAreaBatch = _VertexesBatch();
+    final lines = <_Line>[];
+    final blockAreaStokeLines = <_Line>[];
+    final touches = <Offset>[];
+    final blockAreaPoints = <_BlockAreaIndexPoint>[];
     while (true) {
-      final rendType = reader.readUint8();
-      if (rendType == 0) {
+      final renderType = data.getUint8(offset);
+      offset += 1;
+      if (renderType == 0) {
         break;
       }
-      switch (rendType) {
+      switch (renderType) {
         case 1:
-          {
-            final x1 = reader.readFloat32();
-            final y1 = reader.readFloat32();
-            final x2 = reader.readFloat32();
-            final y2 = reader.readFloat32();
-            final alpha = reader.readFloat32();
-            final (px1, py1) = viewport.project(x1, y1);
-            final (px2, py2) = viewport.project(x2, y2);
-            _linePainter.color = _linePainter.color.withAlpha(
-              (alpha * 255.0).toInt(),
-            );
-            canvas.drawLine(Offset(px1, py1), Offset(px2, py2), _linePainter);
-          }
+          final x1 = data.getFloat32(offset, Endian.little);
+          final y1 = data.getFloat32(offset + 4, Endian.little);
+          final x2 = data.getFloat32(offset + 8, Endian.little);
+          final y2 = data.getFloat32(offset + 12, Endian.little);
+          final alpha = data.getFloat32(offset + 16, Endian.little);
+          offset += 20;
+          final (px1, py1) = viewport.project(x1, y1);
+          final (px2, py2) = viewport.project(x2, y2);
+          lines.add(
+            _Line(
+              px1,
+              py1,
+              px2,
+              py2,
+              (_lineArgb & 0x00ffffff) |
+                  (((alpha * 255.0).toInt().clamp(0, 255) & 0xff) << 24),
+              viewport.projectSize(10.0),
+            ),
+          );
         case 2:
-          {
-            final noteType = reader.readUint8();
-            final x = reader.readFloat32();
-            final y = reader.readFloat32();
-            final rotate = reader.readFloat32();
-            final height = reader.readFloat32();
-            final highlight = reader.readUint8();
-            final isHighlight = highlight != 0 && controller._showHighlight;
-            final (px, py) = viewport.project(x, y);
-            final noteImage = switch (noteType) {
-              1 =>
-                isHighlight
-                    ? controller.tapHighlightImage
-                    : controller.tapImage,
-              2 =>
-                isHighlight
-                    ? controller.dragHighlightImage
-                    : controller.dragImage,
-              4 =>
-                isHighlight
-                    ? controller.flickHighlightImage
-                    : controller.flickImage,
-              5 =>
-                isHighlight
-                    ? controller.holdHeadHighlightImage
-                    : controller.holdHeadImage,
-              6 =>
-                isHighlight
-                    ? controller.holdBodyHighlightImage
-                    : controller.holdBodyImage,
-              7 => controller.holdEndImage,
-              _ => throw Exception("phasetida: unknown noteType: $noteType"),
-            };
-            final verticalScale = noteType != 6
-                ? noteScale
-                : viewport.projectSize(height) / noteImage.height;
-            noteImage.draw(
-              canvas,
-              px,
-              py,
-              rotate,
-              noteScale,
-              verticalScale,
-              _notePainter,
-            );
-          }
+          final noteType = data.getUint8(offset);
+          final x = data.getFloat32(offset + 1, Endian.little);
+          final y = data.getFloat32(offset + 5, Endian.little);
+          final rotate = data.getFloat32(offset + 9, Endian.little);
+          final height = data.getFloat32(offset + 13, Endian.little);
+          final highlight = data.getUint8(offset + 17);
+          offset += 18;
+          final isHighlight = highlight != 0 && controller._showHighlight;
+          final rect = _noteRect(noteType, isHighlight);
+          final (px, py) = viewport.project(x, y);
+          final verticalScale = noteType != 6
+              ? noteScale
+              : viewport.projectSize(height) / rect.height;
+          noteBatch.addQuad(
+            rect,
+            px,
+            py,
+            rotate / 360.0 * pi * 2.0,
+            noteScale,
+            verticalScale,
+            _whiteArgb,
+          );
         case 3:
-          {
-            final x = reader.readFloat32();
-            final y = reader.readFloat32();
-            final frame = reader.readUint8();
-            final tintType = reader.readUint8();
-            final (px, py) = viewport.project(x, y);
-            controller.clickImages[frame].draw(
-              canvas,
-              px,
-              py,
-              0,
-              clickScale,
-              clickScale,
-              tintType == 0 ? _perfectPaint : _goodPaint,
-            );
-          }
+          final x = data.getFloat32(offset, Endian.little);
+          final y = data.getFloat32(offset + 4, Endian.little);
+          final frame = data.getUint8(offset + 8);
+          final tintType = data.getUint8(offset + 9);
+          offset += 10;
+          final (px, py) = viewport.project(x, y);
+          clickBatch.addQuad(
+            controller.clickAtlas.rects[frame],
+            px,
+            py,
+            0,
+            clickScale,
+            clickScale,
+            tintType == 0 ? _perfectArgb : _goodArgb,
+          );
         case 4:
-          {
-            final x = reader.readFloat32();
-            final y = reader.readFloat32();
-            final (px, py) = viewport.project(x, y);
-            canvas.drawCircle(Offset(px, py), 75, _clickPaint);
-          }
+          final x = data.getFloat32(offset, Endian.little);
+          final y = data.getFloat32(offset + 4, Endian.little);
+          offset += 8;
+          final (px, py) = viewport.project(x, y);
+          touches.add(Offset(px, py));
         case 5:
-          {
-            final combo = reader.readUint32();
-            final maxCombo = reader.readUint32();
-            final score = reader.readFloat32();
-            final accurate = reader.readFloat32();
-            controller.logCombo = combo;
-            controller.logMaxCombo = maxCombo;
-            controller.logScore = score;
-            controller.logAccurate = accurate;
-          }
+          final combo = data.getUint32(offset, Endian.little);
+          final maxCombo = data.getUint32(offset + 4, Endian.little);
+          final score = data.getFloat32(offset + 8, Endian.little);
+          final accurate = data.getFloat32(offset + 12, Endian.little);
+          offset += 16;
+          controller.logCombo = combo;
+          controller.logMaxCombo = maxCombo;
+          controller.logScore = score;
+          controller.logAccurate = accurate;
         case 6:
-          {
-            final x = reader.readFloat32();
-            final y = reader.readFloat32();
-            final frame = reader.readUint8();
-            final tintType = reader.readUint8();
-            final (px, py) = viewport.project(x, y);
-            controller.splashImages[frame].draw(
-              canvas,
-              px,
-              py,
-              0,
-              splashScale,
-              splashScale,
-              tintType == 0 ? _perfectPaint : _goodPaint,
+          final x = data.getFloat32(offset, Endian.little);
+          final y = data.getFloat32(offset + 4, Endian.little);
+          final frame = data.getUint8(offset + 8);
+          final tintType = data.getUint8(offset + 9);
+          offset += 10;
+          final (px, py) = viewport.project(x, y);
+          splashBatch.addQuad(
+            controller.splashAtlas.rects[frame],
+            px,
+            py,
+            0,
+            splashScale,
+            splashScale,
+            tintType == 0 ? _perfectArgb : _goodArgb,
+          );
+        case 7:
+          final tapSound = data.getUint8(offset);
+          final dragSound = data.getUint8(offset + 1);
+          final flickSound = data.getUint8(offset + 2);
+          offset += 3;
+          controller.soundTick(tapSound, dragSound, flickSound);
+        case 8:
+          final timeState = data.getInt8(offset);
+          final vertexLen = data.getUint32(offset + 1, Endian.little);
+          final vertexIndexLen = data.getUint32(offset + 5, Endian.little);
+          final readyProgress = data.getFloat32(offset + 9, Endian.little);
+          offset += 13;
+          final alignFillOffset = (4 - offset % 4) % 4;
+          offset += alignFillOffset;
+          final vertexes = Float32List.view(
+            data.buffer,
+            offset,
+            (vertexLen / 4).toInt(),
+          );
+          offset += vertexLen;
+          final vertexIndex = Uint16List.view(
+            data.buffer,
+            offset,
+            (vertexIndexLen / 2).toInt(),
+          );
+          offset += vertexIndexLen;
+          final paint = switch (timeState) {
+            1 => _blockAreaDisablePaint,
+            2 =>
+              _blockReadyPaint
+                ..color = Color.fromARGB(
+                  ((_blockAreaDisablePaint.color.a * 255.0 +
+                          100.0 * readyProgress)
+                      .toInt()),
+                  ((_blockAreaDisablePaint.color.r * 255.0 +
+                              150.0 * readyProgress)
+                          .toInt())
+                      .clamp(0, 255),
+                  ((_blockAreaDisablePaint.color.g * 255.0 +
+                              100.0 * readyProgress)
+                          .toInt())
+                      .clamp(0, 255),
+                  ((_blockAreaDisablePaint.color.b * 255.0 +
+                              100.0 * readyProgress)
+                          .toInt())
+                      .clamp(0, 255),
+                ),
+            _ /*3*/ => _blockAreaActivePaint,
+          };
+          blockAreaBatch.addVertexes(
+            viewport.projectVertexes(vertexes),
+            vertexIndex,
+            paint.color.toARGB32(),
+            paint,
+          );
+        case 9:
+          final stokeWidth = data.getFloat32(offset, Endian.little);
+          final positionLen = data.getUint32(offset + 4, Endian.little);
+          offset += 8;
+          final alignFillOffset = (4 - offset % 4) % 4;
+          offset += alignFillOffset;
+          final vertexes = Float32List.view(
+            data.buffer,
+            offset,
+            (positionLen / 4).toInt(),
+          );
+          for (final (i, _) in vertexes.indexed.skip(2)) {
+            if (i.isOdd) {
+              continue;
+            }
+            blockAreaStokeLines.add(
+              _Line(
+                vertexes[i - 2],
+                vertexes[i - 1],
+                vertexes[i],
+                vertexes[i + 1],
+                _blockAreaStokeArgb,
+                viewport.projectSize(stokeWidth * 1.0),
+              ),
             );
           }
-        case 7:
-          {
-            final tapSound = reader.readUint8();
-            final dragSound = reader.readUint8();
-            final flickSound = reader.readUint8();
-            controller.soundTick(tapSound, dragSound, flickSound);
+          offset += positionLen;
+        case 10:
+          final blockAreaIndex = data.getUint32(offset, Endian.little);
+          final blockAreaX = data.getFloat32(offset + 4, Endian.little);
+          final blockAreaY = data.getFloat32(offset + 8, Endian.little);
+          offset += 12;
+          if (!controller._blockAreaDebug) {
+            continue;
           }
+          final (x, y) = viewport.project(blockAreaX, blockAreaY);
+          blockAreaPoints.add(_BlockAreaIndexPoint(x, y, blockAreaIndex));
         default:
           throw Exception(
-            "phasetida: unknown rendType: $rendType at ${reader.offsetInBytes}",
+            "phasetida: unknown rendType: $renderType at $offset",
           );
       }
-      controller.logBufferUsage = reader.offsetInBytes;
+      controller.logBufferUsage = offset;
       controller.logTime = time;
     }
+    _drawLines(canvas, lines);
+    _drawSpriteBatch(canvas, noteBatch, _noteAtlasPaint);
+    _drawSpriteBatch(canvas, clickBatch, _clickAtlasPaint);
+    _drawSpriteBatch(canvas, splashBatch, _splashAtlasPaint);
+    _drawVertexBatch(canvas, blockAreaBatch);
+    _drawLines(canvas, blockAreaStokeLines);
+    _drawPoints(canvas, blockAreaPoints);
+    for (final touch in touches) {
+      canvas.drawCircle(touch, 75, _clickPaint);
+    }
+  }
+
+  Rect _noteRect(int noteType, bool highlight) {
+    final rects = controller.noteAtlas.rects;
+    return switch (noteType) {
+      1 => highlight ? rects[_kTapHighlight] : rects[_kTap],
+      2 => highlight ? rects[_kDragHighlight] : rects[_kDrag],
+      4 => highlight ? rects[_kFlickHighlight] : rects[_kFlick],
+      5 => highlight ? rects[_kHoldHeadHighlight] : rects[_kHoldHead],
+      6 => highlight ? rects[_kHoldBodyHighlight] : rects[_kHoldBody],
+      7 => rects[_kHoldEnd],
+      _ => throw Exception("phasetida: unknown noteType: $noteType"),
+    };
+  }
+
+  void _drawPoints(Canvas canvas, List<_BlockAreaIndexPoint> points) {
+    for (final point in points) {
+      _pointPaint.color = Color.fromARGB(
+        255,
+        (point.index & 0xFF0000) >> 16,
+        (point.index & 0x00FF00) >> 8,
+        point.index & 0x0000FF,
+      );
+      canvas.drawCircle(Offset(point.x, point.y), 8, _pointPaint);
+    }
+  }
+
+  void _drawLines(Canvas canvas, List<_Line> lines) {
+    for (final line in lines) {
+      _linePainter
+        ..color = Color(line.color)
+        ..strokeWidth = line.stokeWidth
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawLine(
+        Offset(line.x1, line.y1),
+        Offset(line.x2, line.y2),
+        _linePainter,
+      );
+    }
+  }
+
+  void _drawVertexBatch(Canvas canvas, _VertexesBatch batch) {
+    if (batch.isEmpty) {
+      return;
+    }
+    for (final vertAndPaint in batch.toVertices().indexed) {
+      canvas.drawVertices(
+        vertAndPaint.$2,
+        BlendMode.modulate,
+        batch.paints[vertAndPaint.$1],
+      );
+    }
+  }
+
+  void _drawSpriteBatch(Canvas canvas, _SpriteBatch batch, ui.Paint paint) {
+    if (batch.isEmpty) {
+      return;
+    }
+    canvas.drawVertices(batch.toVertices(), BlendMode.modulate, paint);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class _BlockAreaIndexPoint {
+  final double x;
+  final double y;
+  final int index;
+
+  const _BlockAreaIndexPoint(this.x, this.y, this.index);
+}
+
+class _Line {
+  final double x1;
+  final double y1;
+  final double x2;
+  final double y2;
+  final int color;
+  final double stokeWidth;
+
+  const _Line(this.x1, this.y1, this.x2, this.y2, this.color, this.stokeWidth);
+}
+
+class _VertexesBatch {
+  final List<List<double>> positions = <List<double>>[];
+  final List<List<int>> colors = <List<int>>[];
+  final List<List<int>> indices = <List<int>>[];
+  final List<ui.Paint> paints = <ui.Paint>[];
+  int index = 0;
+
+  bool get isEmpty => index == 0;
+
+  void addVertexes(
+    Float32List vertexes,
+    Uint16List index,
+    int color,
+    ui.Paint paint,
+  ) {
+    positions.add(vertexes);
+    indices.add(index);
+    colors.add(
+      Iterable.generate((vertexes.length / 2).toInt(), (_) => color).toList(),
+    );
+    paints.add(paint);
+    this.index += 1;
+  }
+
+  List<ui.Vertices> toVertices() {
+    return Iterable.generate(
+      index,
+      (i) => ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        Float32List.fromList(positions[i]),
+        colors: Int32List.fromList(colors[i]),
+        indices: Uint16List.fromList(indices[i]),
+      ),
+    ).toList();
+  }
+}
+
+class _SpriteBatch {
+  final List<double> positions = <double>[];
+  final List<double> texCoords = <double>[];
+  final List<int> colors = <int>[];
+  final List<int> indices = <int>[];
+
+  bool get isEmpty => positions.isEmpty;
+
+  void addQuad(
+    Rect rect,
+    double cx,
+    double cy,
+    double rotation,
+    double scaleX,
+    double scaleY,
+    int color,
+  ) {
+    final cosR = cos(rotation);
+    final sinR = sin(rotation);
+    final scaledHalfWidth = scaleX * rect.width / 2.0;
+    final scaledHalfHeight = scaleY * rect.height / 2.0;
+    final base = positions.length ~/ 2;
+
+    _addVertex(
+      cx - cosR * scaledHalfWidth + sinR * scaledHalfHeight,
+      cy - sinR * scaledHalfWidth - cosR * scaledHalfHeight,
+      rect.left,
+      rect.top,
+      color,
+    );
+    _addVertex(
+      cx + cosR * scaledHalfWidth + sinR * scaledHalfHeight,
+      cy + sinR * scaledHalfWidth - cosR * scaledHalfHeight,
+      rect.right,
+      rect.top,
+      color,
+    );
+    _addVertex(
+      cx + cosR * scaledHalfWidth - sinR * scaledHalfHeight,
+      cy + sinR * scaledHalfWidth + cosR * scaledHalfHeight,
+      rect.right,
+      rect.bottom,
+      color,
+    );
+    _addVertex(
+      cx - cosR * scaledHalfWidth - sinR * scaledHalfHeight,
+      cy - sinR * scaledHalfWidth + cosR * scaledHalfHeight,
+      rect.left,
+      rect.bottom,
+      color,
+    );
+
+    indices
+      ..add(base)
+      ..add(base + 1)
+      ..add(base + 2)
+      ..add(base)
+      ..add(base + 2)
+      ..add(base + 3);
+  }
+
+  void _addVertex(double x, double y, double u, double v, int color) {
+    positions
+      ..add(x)
+      ..add(y);
+    texCoords
+      ..add(u)
+      ..add(v);
+    colors.add(color);
+  }
+
+  ui.Vertices toVertices() {
+    return ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      Float32List.fromList(positions),
+      colors: Int32List.fromList(colors),
+      textureCoordinates: texCoords.isEmpty
+          ? null
+          : Float32List.fromList(texCoords),
+      indices: Uint16List.fromList(indices),
+    );
+  }
 }
 
 class _Viewport {
@@ -342,23 +632,7 @@ class _Viewport {
   double projectSize(double worldSize) => worldSize * scale;
 
   double unProjectSize(double absoluteSize) => absoluteSize / scale;
-}
 
-extension on ui.Image {
-  void draw(
-    Canvas canvas,
-    double x,
-    double y,
-    double rotate,
-    double scaleX,
-    double scaleY,
-    ui.Paint paint,
-  ) {
-    canvas.save();
-    canvas.translate(x, y);
-    canvas.rotate(rotate / 360.0 * pi * 2.0);
-    canvas.scale(scaleX, scaleY);
-    canvas.drawImage(this, Offset(-width / 2.0, -height / 2.0), paint);
-    canvas.restore();
-  }
+  Float32List projectVertexes(Float32List vertexes) =>
+      Float32List.fromList(vertexes.map((it) => it * scale).toList());
 }

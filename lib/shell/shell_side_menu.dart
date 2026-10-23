@@ -65,7 +65,16 @@ class _ShellSideMenu extends StatelessWidget {
                 ValueListenableBuilder(
                   valueListenable: viewModel.offset,
                   builder: (_, offset, _) =>
-                      _infoRow("Chart offset(s)", "$offset", theme),
+                      _infoRow("Chart offset", "$offset", theme),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.lines,
+                  builder: (_, line, _) => _infoRow("Line(s)", "$line", theme),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.blockAreas,
+                  builder: (_, blockAreas, _) =>
+                      _infoRow("Block area(s)", "$blockAreas", theme),
                 ),
                 const Divider(),
                 _infoRow(
@@ -113,6 +122,12 @@ class _ShellSideMenu extends StatelessWidget {
                   ),
                 ),
                 ValueListenableBuilder(
+                  valueListenable: viewModel.blockAreas,
+                  builder: (_, blockAreas, _) => blockAreas >= 1000
+                      ? _infoRow("WARN: 噪域数量过多时，切换比例的操作十分昂贵", "", theme)
+                      : SizedBox.shrink(),
+                ),
+                ValueListenableBuilder(
                   valueListenable: viewModel.enableTouch,
                   builder: (_, enableTouch, _) => SwitchListTile(
                     title: const Text("锁屏可打"),
@@ -148,6 +163,18 @@ class _ShellSideMenu extends StatelessWidget {
                     onChanged: (v) {
                       viewModel.highlight.value = v;
                       controller.setHighlight(v);
+                    },
+                  ),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.blockAreaDebug,
+                  builder: (_, blockAreaDebug, _) => SwitchListTile(
+                    title: const Text("噪域调试"),
+                    subtitle: Text(blockAreaDebug ? "显示噪域中心点及其编号" : "不显示噪域位置"),
+                    value: blockAreaDebug,
+                    onChanged: (v) {
+                      viewModel.blockAreaDebug.value = v;
+                      controller.setBlockAreaDebug(v);
                     },
                   ),
                 ),

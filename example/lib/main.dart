@@ -11,8 +11,8 @@ Future<void> main() async {
     MaterialApp(
       theme: ThemeData(brightness: Brightness.light),
       darkTheme: ThemeData(brightness: Brightness.dark),
-      home: const App()
-    )
+      home: const App(),
+    ),
   );
   PhasetidaFlutter.dispose();
 }

@@ -2,10 +2,11 @@ use std::cell::RefCell;
 
 use phasetida_core::BufferWithCursor;
 
-const BUFFER_SIZE: usize = 16384;
+const BUFFER_SIZE: usize = 65536;
 
 thread_local! {
-    static DRAW_BUFFER: RefCell<[u8; 16384]> = const { RefCell::new([0;16384]) };
+    static CHART: RefCell<Option<phasetida_core::Chart>> = const { RefCell::new(None) };
+    static BUFFER: RefCell<BufferWrapper> = const { RefCell::new(BufferWrapper { buffer: [0u8; BUFFER_SIZE], cursor: 0 }) };
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -14,11 +15,21 @@ pub fn greet(name: String) -> String {
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn load_level(json: String, recalculate: bool) -> Result<(f64, f64, i32), String> {
+pub fn load_level(json: String, recalculate: bool) -> Result<(f64, f64, i32, u32, u32), String> {
     phasetida_core::clear_states();
-    let metadata = phasetida_core::init_line_states_from_json(json.as_str())
-        .map(|it| (it.length_in_second, it.offset, it.format_version))
+    let mut chart = phasetida_core::parse_chart_json(&json).map_err(|it| it.to_string())?;
+    let metadata = phasetida_core::init_states(&mut chart)
+        .map(|it| {
+            (
+                it.length_in_second,
+                it.offset,
+                it.format_version,
+                it.lines,
+                it.block_areas,
+            )
+        })
         .map_err(|it| it.to_string());
+    CHART.set(Some(chart));
     if recalculate {
         phasetida_core::recalculate_floor_position();
     }
@@ -26,21 +37,24 @@ pub fn load_level(json: String, recalculate: bool) -> Result<(f64, f64, i32), St
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn tick_lines(time_in_second: f64, delta_time_in_second: f64, auto: bool) -> [u8; 16384] {
+pub fn tick_lines(time_in_second: f64, delta_time_in_second: f64, auto: bool) -> [u8; 65536] {
     phasetida_core::tick_all(time_in_second, delta_time_in_second, auto);
-    DRAW_BUFFER.with_borrow_mut(|it| {
-        let mut buffer = BufferWrapper {
-            buffer: it,
-            cursor: 0,
-        };
-        phasetida_core::process_state_to_drawable(&mut buffer);
-        it.clone()
+    BUFFER.with_borrow_mut(|it| {
+        it.cursor = 0;
+        phasetida_core::process_state_to_drawable(it);
+        it.buffer
     })
 }
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_world_size(width: f64, height: f64) {
-    phasetida_core::init_world_rect(width, height);
+    CHART.with_borrow(|it| {
+        if let Some(chart) = it {
+            phasetida_core::init_world_rect_with_block_area_update(chart, width, height);
+        } else {
+            phasetida_core::init_world_rect(width, height);
+        }
+    });
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -94,16 +108,18 @@ pub fn init_app() {
     flutter_rust_bridge::setup_default_user_utils();
 }
 
-struct BufferWrapper<'a> {
+struct BufferWrapper {
+    buffer: [u8; BUFFER_SIZE],
     cursor: usize,
-    buffer: &'a mut [u8],
 }
 
-impl<'a> BufferWithCursor for BufferWrapper<'a> {
+impl BufferWithCursor for BufferWrapper {
     fn write(&mut self, slice: &[u8]) {
-        for it in slice.iter() {
-            self.buffer[self.cursor] = *it;
-            self.cursor += 1;
-        }
+        self.buffer[self.cursor..self.cursor + slice.len()].copy_from_slice(slice);
+        self.cursor += slice.len();
+    }
+
+    fn cursor(&self) -> usize {
+        self.cursor
     }
 }

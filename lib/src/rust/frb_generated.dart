@@ -92,7 +92,7 @@ abstract class RustLibApi extends BaseApi {
     required double holdEndHighlightHeight,
   });
 
-  (double, double, int) crateApiPhasetidaLoadLevel({
+  (double, double, int, int, int) crateApiPhasetidaLoadLevel({
     required String json,
     required bool recalculate,
   });
@@ -106,7 +106,7 @@ abstract class RustLibApi extends BaseApi {
     required double height,
   });
 
-  U8Array16384 crateApiPhasetidaTickLines({
+  U8Array65536 crateApiPhasetidaTickLines({
     required double timeInSecond,
     required double deltaTimeInSecond,
     required bool auto,
@@ -267,7 +267,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  (double, double, int) crateApiPhasetidaLoadLevel({
+  (double, double, int, int, int) crateApiPhasetidaLoadLevel({
     required String json,
     required bool recalculate,
   }) {
@@ -280,7 +280,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_record_f_64_f_64_i_32,
+          decodeSuccessData: sse_decode_record_f_64_f_64_i_32_u_32_u_32,
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiPhasetidaLoadLevelConstMeta,
@@ -374,7 +374,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  U8Array16384 crateApiPhasetidaTickLines({
+  U8Array65536 crateApiPhasetidaTickLines({
     required double timeInSecond,
     required double deltaTimeInSecond,
     required bool auto,
@@ -389,7 +389,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_u_8_array_16384,
+          decodeSuccessData: sse_decode_u_8_array_65536,
           decodeErrorData: null,
         ),
         constMeta: kCrateApiPhasetidaTickLinesConstMeta,
@@ -475,17 +475,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  (double, double, int) dco_decode_record_f_64_f_64_i_32(dynamic raw) {
+  (double, double, int, int, int) dco_decode_record_f_64_f_64_i_32_u_32_u_32(
+    dynamic raw,
+  ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3) {
-      throw Exception('Expected 3 elements, got ${arr.length}');
+    if (arr.length != 5) {
+      throw Exception('Expected 5 elements, got ${arr.length}');
     }
     return (
       dco_decode_f_64(arr[0]),
       dco_decode_f_64(arr[1]),
       dco_decode_i_32(arr[2]),
+      dco_decode_u_32(arr[3]),
+      dco_decode_u_32(arr[4]),
     );
+  }
+
+  @protected
+  int dco_decode_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -495,9 +505,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  U8Array16384 dco_decode_u_8_array_16384(dynamic raw) {
+  U8Array65536 dco_decode_u_8_array_65536(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return U8Array16384(dco_decode_list_prim_u_8_strict(raw));
+    return U8Array65536(dco_decode_list_prim_u_8_strict(raw));
   }
 
   @protected
@@ -551,14 +561,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  (double, double, int) sse_decode_record_f_64_f_64_i_32(
+  (double, double, int, int, int) sse_decode_record_f_64_f_64_i_32_u_32_u_32(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_field0 = sse_decode_f_64(deserializer);
     var var_field1 = sse_decode_f_64(deserializer);
     var var_field2 = sse_decode_i_32(deserializer);
-    return (var_field0, var_field1, var_field2);
+    var var_field3 = sse_decode_u_32(deserializer);
+    var var_field4 = sse_decode_u_32(deserializer);
+    return (var_field0, var_field1, var_field2, var_field3, var_field4);
+  }
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint32();
   }
 
   @protected
@@ -568,10 +586,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  U8Array16384 sse_decode_u_8_array_16384(SseDeserializer deserializer) {
+  U8Array65536 sse_decode_u_8_array_65536(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
-    return U8Array16384(inner);
+    return U8Array65536(inner);
   }
 
   @protected
@@ -626,14 +644,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_record_f_64_f_64_i_32(
-    (double, double, int) self,
+  void sse_encode_record_f_64_f_64_i_32_u_32_u_32(
+    (double, double, int, int, int) self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_f_64(self.$1, serializer);
     sse_encode_f_64(self.$2, serializer);
     sse_encode_i_32(self.$3, serializer);
+    sse_encode_u_32(self.$4, serializer);
+    sse_encode_u_32(self.$5, serializer);
+  }
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint32(self);
   }
 
   @protected
@@ -643,7 +669,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_u_8_array_16384(U8Array16384 self, SseSerializer serializer) {
+  void sse_encode_u_8_array_65536(U8Array65536 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(self.inner, serializer);
   }

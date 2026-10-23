@@ -14,10 +14,12 @@ class HomePage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text("「拉尔瓦不会为一株龙珠果从一而终」", style: textTheme.titleLarge),
-          SizedBox(height: 8,),
+          SizedBox(height: 8),
           Text("「而常世之人却一厢情愿」", style: textTheme.titleLarge),
-          SizedBox(height: 32,),
-          Text("phasetida_flutter/phasetida-core: $phasetidaFlutterVersion/$phasetidaCoreVersion"),
+          SizedBox(height: 32),
+          Text(
+            "phasetida_flutter/phasetida-core: $phasetidaFlutterVersion/$phasetidaCoreVersion",
+          ),
           Text("Resources are powered by somnia.xtower.site"),
         ],
       ),
