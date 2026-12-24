@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -43,15 +44,19 @@ class _PhigrosChartPlayerShellViewModel {
   ValueNotifier<double?> abStart = ValueNotifier(null);
   ValueNotifier<double?> abEnd = ValueNotifier(null);
   ValueNotifier<bool> enableTouch = ValueNotifier(true);
+  ValueNotifier<bool> ignoreBlockArea = ValueNotifier(false);
   ValueNotifier<bool> highlight = ValueNotifier(true);
   ValueNotifier<bool> hitSound = ValueNotifier(true);
   ValueNotifier<int> formatVersion = ValueNotifier(-1);
   ValueNotifier<double> offset = ValueNotifier(0.0);
   ValueNotifier<int> bufferSize = ValueNotifier(-1);
+  ValueNotifier<int> lines = ValueNotifier(-1);
+  ValueNotifier<int> blockAreas = ValueNotifier(-1);
   ValueNotifier<double> totalTime = ValueNotifier(0.0);
   ValueNotifier<bool> isLocked = ValueNotifier(false);
   ValueNotifier<bool> showControls = ValueNotifier(true);
   ValueNotifier<bool> paused = ValueNotifier(false);
+  ValueNotifier<bool> blockAreaDebug = ValueNotifier(false);
   ValueNotifier<Speed> speedSelection = ValueNotifier(Speed.x100);
   ValueNotifier<bool> isLongPressing = ValueNotifier(false);
   ValueNotifier<Ratio> screenRatio = ValueNotifier(Ratio.r169);
@@ -122,6 +127,7 @@ class _PhigrosChartPlayerShellState extends State<PhigrosChartPlayerShellWidget>
       child: Scaffold(
         backgroundColor: Colors.black,
         endDrawer: Drawer(
+          width: 512.0,
           child: _ShellSideMenu(_viewModel, widget.quitCallback),
         ),
         endDrawerEnableOpenDragGesture: false,
@@ -202,12 +208,22 @@ class _PhigrosChartPlayerShellState extends State<PhigrosChartPlayerShellWidget>
                   levelJson: widget.jsonData,
                   songBuffer: widget.songBuffer,
                   forceRecalculate: widget.forceRecalculate,
-                  onLoad: (totalTime, offset, formatVersion, bufferSize) {
-                    _viewModel.totalTime.value = totalTime;
-                    _viewModel.offset.value = offset;
-                    _viewModel.formatVersion.value = formatVersion;
-                    _viewModel.bufferSize.value = bufferSize;
-                  },
+                  onLoad:
+                      (
+                        totalTime,
+                        offset,
+                        formatVersion,
+                        bufferSize,
+                        lines,
+                        blockAreas,
+                      ) {
+                        _viewModel.totalTime.value = totalTime;
+                        _viewModel.offset.value = offset;
+                        _viewModel.formatVersion.value = formatVersion;
+                        _viewModel.bufferSize.value = bufferSize;
+                        _viewModel.lines.value = lines;
+                        _viewModel.blockAreas.value = blockAreas;
+                      },
                 ),
               );
             },

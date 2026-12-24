@@ -75,9 +75,15 @@ class ChartPageState extends State<ChartPage> {
 
   Widget _chartListPage(_StateSuccess result) {
     return ListView(
-      children: result.allInfo.songs
-          .map((it) => SongCardWidget(song: it))
-          .toList(),
+      children: [
+        TextButton(
+          onPressed: () {
+            _showLocalExample();
+          },
+          child: Text("Show Local"),
+        ),
+        ...result.allInfo.songs.map((it) => SongCardWidget(song: it)),
+      ],
     );
   }
 

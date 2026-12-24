@@ -3,17 +3,18 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import '../frb_generated.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import '../frb_generated.dart';
+
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `BufferWrapper`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `write`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `cursor`, `write`
 
 String greet({required String name}) =>
     RustLib.instance.api.crateApiPhasetidaGreet(name: name);
 
-(double, double, int) loadLevel({
+(double, double, int, int, int) loadLevel({
   required String json,
   required bool recalculate,
 }) => RustLib.instance.api.crateApiPhasetidaLoadLevel(
@@ -21,14 +22,16 @@ String greet({required String name}) =>
   recalculate: recalculate,
 );
 
-U8Array16384 tickLines({
+U8Array32768 tickLines({
   required double timeInSecond,
   required double deltaTimeInSecond,
   required bool auto,
+  required bool ignoreBlockArea,
 }) => RustLib.instance.api.crateApiPhasetidaTickLines(
   timeInSecond: timeInSecond,
   deltaTimeInSecond: deltaTimeInSecond,
   auto: auto,
+  ignoreBlockArea: ignoreBlockArea,
 );
 
 void setWorldSize({required double width, required double height}) => RustLib
@@ -72,14 +75,14 @@ void resetTouchState() =>
 
 void clearStates() => RustLib.instance.api.crateApiPhasetidaClearStates();
 
-class U8Array16384 extends NonGrowableListView<int> {
-  static const arraySize = 16384;
+class U8Array32768 extends NonGrowableListView<int> {
+  static const arraySize = 32768;
 
   @internal
   Uint8List get inner => _inner;
   final Uint8List _inner;
 
-  U8Array16384(this._inner) : assert(_inner.length == arraySize), super(_inner);
+  U8Array32768(this._inner) : assert(_inner.length == arraySize), super(_inner);
 
-  U8Array16384.init() : this(Uint8List(arraySize));
+  U8Array32768.init() : this(Uint8List(arraySize));
 }

@@ -360,12 +360,14 @@ fn wire__crate__api__phasetida__tick_lines_impl(
             let api_time_in_second = <f64>::sse_decode(&mut deserializer);
             let api_delta_time_in_second = <f64>::sse_decode(&mut deserializer);
             let api_auto = <bool>::sse_decode(&mut deserializer);
+            let api_ignore_block_area = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Result::<_, ()>::Ok(crate::api::phasetida::tick_lines(
                     api_time_in_second,
                     api_delta_time_in_second,
                     api_auto,
+                    api_ignore_block_area,
                 ))?;
                 Ok(output_ok)
             })())
@@ -458,13 +460,22 @@ impl SseDecode for Vec<u8> {
     }
 }
 
-impl SseDecode for (f64, f64, i32) {
+impl SseDecode for (f64, f64, i32, u32, u32) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_field0 = <f64>::sse_decode(deserializer);
         let mut var_field1 = <f64>::sse_decode(deserializer);
         let mut var_field2 = <i32>::sse_decode(deserializer);
-        return (var_field0, var_field1, var_field2);
+        let mut var_field3 = <u32>::sse_decode(deserializer);
+        let mut var_field4 = <u32>::sse_decode(deserializer);
+        return (var_field0, var_field1, var_field2, var_field3, var_field4);
+    }
+}
+
+impl SseDecode for u32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u32::<NativeEndian>().unwrap()
     }
 }
 
@@ -475,7 +486,7 @@ impl SseDecode for u8 {
     }
 }
 
-impl SseDecode for [u8; 16384] {
+impl SseDecode for [u8; 32768] {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <Vec<u8>>::sse_decode(deserializer);
@@ -578,12 +589,21 @@ impl SseEncode for Vec<u8> {
     }
 }
 
-impl SseEncode for (f64, f64, i32) {
+impl SseEncode for (f64, f64, i32, u32, u32) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <f64>::sse_encode(self.0, serializer);
         <f64>::sse_encode(self.1, serializer);
         <i32>::sse_encode(self.2, serializer);
+        <u32>::sse_encode(self.3, serializer);
+        <u32>::sse_encode(self.4, serializer);
+    }
+}
+
+impl SseEncode for u32 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -594,7 +614,7 @@ impl SseEncode for u8 {
     }
 }
 
-impl SseEncode for [u8; 16384] {
+impl SseEncode for [u8; 32768] {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<u8>>::sse_encode(

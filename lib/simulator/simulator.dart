@@ -3,11 +3,12 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:buffer/buffer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
+import 'package:phasetida_flutter/shell/shell.dart';
+import 'package:phasetida_flutter/simulator/atlas.dart';
 import 'package:phasetida_flutter/simulator/input_container.dart';
 import 'package:phasetida_flutter/src/rust/api/phasetida.dart' as phasetida;
 
@@ -20,6 +21,8 @@ class PhigrosSimulatorRenderWidget extends StatefulWidget {
     double offset,
     int formatVersion,
     int bufferSize,
+    int lines,
+    int blockAreas,
   )?
   onLoad;
   final String levelJson;
@@ -48,6 +51,9 @@ class PhigrosSimulatorRenderController {
   ValueNotifier<double> logScore = ValueNotifier(0);
   ValueNotifier<double> logAccurate = ValueNotifier(0);
   ValueNotifier<int> logBufferUsage = ValueNotifier(0);
+  ValueNotifier<List<int>> logRenderTypeByteCounts = ValueNotifier(
+    List<int>.filled(11, 0),
+  );
   ValueNotifier<bool> isLoading = ValueNotifier(true);
   ValueNotifier<String?> loadError = ValueNotifier(null);
   ValueNotifier<String?> soundError = ValueNotifier(null);
@@ -82,6 +88,10 @@ class PhigrosSimulatorRenderController {
     phasetida.resetTouchState();
   }
 
+  void setIgnoreBlockArea(bool ignoreBlockArea) {
+    _painterController?._ignoreBlockArea = ignoreBlockArea;
+  }
+
   void setHighlight(bool highlight) {
     _painterController?._showHighlight = highlight;
   }
@@ -92,6 +102,10 @@ class PhigrosSimulatorRenderController {
 
   void setWorldSize(double worldWidth, double worldHeight) {
     _painterController?.setWorldSize(worldWidth, worldHeight);
+  }
+
+  void setBlockAreaDebug(bool blockAreaDebug) {
+    _painterController?._blockAreaDebug = blockAreaDebug;
   }
 }
 
@@ -116,24 +130,16 @@ class _PhigrosSimulatorRenderWidgetState
   AudioSource? flickSound;
   AudioSource? songSource;
   SoundHandle? songHandle;
-  ui.Image? tapImage;
-  ui.Image? tapHighlightImage;
-  ui.Image? dragImage;
-  ui.Image? dragHighlightImage;
-  ui.Image? flickImage;
-  ui.Image? flickHighlightImage;
-  ui.Image? holdHeadImage;
-  ui.Image? holdHeadHighlightImage;
-  ui.Image? holdBodyImage;
-  ui.Image? holdBodyHighlightImage;
-  ui.Image? holdEndImage;
-  List<ui.Image>? splashImages;
-  List<ui.Image>? clickImages;
+  SpriteAtlas? noteAtlas;
+  SpriteAtlas? clickAtlas;
+  SpriteAtlas? splashAtlas;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+    });
   }
 
   Future<void> _load() async {
@@ -141,6 +147,8 @@ class _PhigrosSimulatorRenderWidgetState
     double? musicTotalTime;
     double estTotalTime;
     double offset;
+    int lines;
+    int blockAreas;
     int formatVersion;
     ui.Image tapImage;
     ui.Image tapHighlightImage;
@@ -155,6 +163,13 @@ class _PhigrosSimulatorRenderWidgetState
     ui.Image holdEndImage;
     List<ui.Image> splashImages;
     List<ui.Image> clickImages;
+    SpriteAtlas noteAtlas;
+    SpriteAtlas clickAtlas;
+    SpriteAtlas splashAtlas;
+    double holdHeadHeight;
+    double holdHeadHighlightHeight;
+    double holdEndHeight;
+    double holdEndHighlightHeight;
     Duration? songLength;
     try {
       final metadata = phasetida.loadLevel(
@@ -164,6 +179,8 @@ class _PhigrosSimulatorRenderWidgetState
       estTotalTime = metadata.$1;
       offset = metadata.$2;
       formatVersion = metadata.$3;
+      lines = metadata.$4;
+      blockAreas = metadata.$5;
     } catch (e) {
       widget.controller.isLoading.value = false;
       widget.controller.loadError.value = "failed to load level: $e";
@@ -187,19 +204,50 @@ class _PhigrosSimulatorRenderWidgetState
       clickImages = await Future.wait(
         List.generate(30, (i) async => _loadImage("clicks/click$i.png")),
       );
-      this.tapImage = tapImage;
-      this.tapHighlightImage = tapHighlightImage;
-      this.dragImage = dragImage;
-      this.dragHighlightImage = dragHighlightImage;
-      this.flickImage = flickImage;
-      this.flickHighlightImage = flickHighlightImage;
-      this.holdHeadImage = holdHeadImage;
-      this.holdHeadHighlightImage = holdHeadHighlightImage;
-      this.holdBodyImage = holdBodyImage;
-      this.holdBodyHighlightImage = holdBodyHighlightImage;
-      this.holdEndImage = holdEndImage;
-      this.splashImages = splashImages;
-      this.clickImages = clickImages;
+      holdHeadHeight = holdHeadImage.height.toDouble();
+      holdHeadHighlightHeight = holdHeadHighlightImage.height.toDouble();
+      holdEndHeight = holdEndImage.height.toDouble();
+      holdEndHighlightHeight = holdEndImage.height.toDouble();
+
+      final noteAtlasResult = await buildTextureAtlas([
+        tapImage,
+        tapHighlightImage,
+        dragImage,
+        dragHighlightImage,
+        flickImage,
+        flickHighlightImage,
+        holdHeadImage,
+        holdHeadHighlightImage,
+        holdBodyImage,
+        holdBodyHighlightImage,
+        holdEndImage,
+      ]);
+      final clickAtlasResult = await buildTextureAtlas(clickImages);
+      final splashAtlasResult = await buildTextureAtlas(splashImages);
+      noteAtlas = SpriteAtlas(noteAtlasResult.$1, noteAtlasResult.$2);
+      clickAtlas = SpriteAtlas(clickAtlasResult.$1, clickAtlasResult.$2);
+      splashAtlas = SpriteAtlas(splashAtlasResult.$1, splashAtlasResult.$2);
+      this.noteAtlas = noteAtlas;
+      this.clickAtlas = clickAtlas;
+      this.splashAtlas = splashAtlas;
+
+      for (final image in <ui.Image>[
+        tapImage,
+        tapHighlightImage,
+        dragImage,
+        dragHighlightImage,
+        flickImage,
+        flickHighlightImage,
+        holdHeadImage,
+        holdHeadHighlightImage,
+        holdBodyImage,
+        holdBodyHighlightImage,
+        holdEndImage,
+        ...splashImages,
+        ...clickImages,
+      ]) {
+        image.dispose();
+      }
     } catch (e) {
       widget.controller.isLoading.value = false;
       widget.controller.loadError.value = "failed to load image: $e";
@@ -274,19 +322,13 @@ class _PhigrosSimulatorRenderWidgetState
       }
     });
     final painterController = PainterController(
-      tapImage: tapImage,
-      tapHighlightImage: tapHighlightImage,
-      dragImage: dragImage,
-      dragHighlightImage: dragHighlightImage,
-      flickImage: flickImage,
-      flickHighlightImage: flickHighlightImage,
-      holdHeadImage: holdHeadImage,
-      holdHeadHighlightImage: holdHeadHighlightImage,
-      holdBodyImage: holdBodyImage,
-      holdBodyHighlightImage: holdBodyHighlightImage,
-      holdEndImage: holdEndImage,
-      splashImages: splashImages,
-      clickImages: clickImages,
+      holdHeadHeight: holdHeadHeight,
+      holdHeadHighlightHeight: holdHeadHighlightHeight,
+      holdEndHeight: holdEndHeight,
+      holdEndHighlightHeight: holdEndHighlightHeight,
+      noteAtlas: noteAtlas,
+      clickAtlas: clickAtlas,
+      splashAtlas: splashAtlas,
       offset: offset,
       soundTick: (logTapSound, logDragSound, logFlickSound) {
         if (widget.controller._enableSound) {
@@ -306,6 +348,8 @@ class _PhigrosSimulatorRenderWidgetState
       offset,
       formatVersion,
       phasetida.getBufferSize().toInt(),
+      lines,
+      blockAreas,
     );
     _reDrawTicker = createTicker((_) {
       (_canvasKey.currentContext?.findRenderObject() as RenderBox?)
@@ -317,6 +361,9 @@ class _PhigrosSimulatorRenderWidgetState
       widget.controller.logAccurate.value = painterController.logAccurate ?? 0;
       widget.controller.logBufferUsage.value =
           painterController.logBufferUsage ?? 0;
+      widget.controller.logRenderTypeByteCounts.value = List<int>.of(
+        painterController.logRenderTypeByteCounts ?? const <int>[],
+      );
     })..start();
     painterController.setupTime();
     widget.controller.setSpeed(1.0);
@@ -438,19 +485,9 @@ class _PhigrosSimulatorRenderWidgetState
     _disposeSound(dragSound);
     _disposeSound(flickSound);
     _disposeSound(songSource);
-    tapImage?.dispose();
-    tapHighlightImage?.dispose();
-    dragImage?.dispose();
-    dragHighlightImage?.dispose();
-    flickImage?.dispose();
-    flickHighlightImage?.dispose();
-    holdHeadImage?.dispose();
-    holdHeadHighlightImage?.dispose();
-    holdBodyImage?.dispose();
-    holdBodyHighlightImage?.dispose();
-    holdEndImage?.dispose();
-    splashImages?.forEach((it) => it.dispose());
-    clickImages?.forEach((it) => it.dispose());
+    noteAtlas?.dispose();
+    clickAtlas?.dispose();
+    splashAtlas?.dispose();
     super.dispose();
   }
 }
