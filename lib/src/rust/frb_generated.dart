@@ -106,10 +106,11 @@ abstract class RustLibApi extends BaseApi {
     required double height,
   });
 
-  U8Array65536 crateApiPhasetidaTickLines({
+  U8Array32768 crateApiPhasetidaTickLines({
     required double timeInSecond,
     required double deltaTimeInSecond,
     required bool auto,
+    required bool ignoreBlockArea,
   });
 
   void crateApiPhasetidaTouchAction({
@@ -374,10 +375,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  U8Array65536 crateApiPhasetidaTickLines({
+  U8Array32768 crateApiPhasetidaTickLines({
     required double timeInSecond,
     required double deltaTimeInSecond,
     required bool auto,
+    required bool ignoreBlockArea,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -386,14 +388,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(timeInSecond, serializer);
           sse_encode_f_64(deltaTimeInSecond, serializer);
           sse_encode_bool(auto, serializer);
+          sse_encode_bool(ignoreBlockArea, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_u_8_array_65536,
+          decodeSuccessData: sse_decode_u_8_array_32768,
           decodeErrorData: null,
         ),
         constMeta: kCrateApiPhasetidaTickLinesConstMeta,
-        argValues: [timeInSecond, deltaTimeInSecond, auto],
+        argValues: [timeInSecond, deltaTimeInSecond, auto, ignoreBlockArea],
         apiImpl: this,
       ),
     );
@@ -401,7 +404,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiPhasetidaTickLinesConstMeta => const TaskConstMeta(
     debugName: "tick_lines",
-    argNames: ["timeInSecond", "deltaTimeInSecond", "auto"],
+    argNames: ["timeInSecond", "deltaTimeInSecond", "auto", "ignoreBlockArea"],
   );
 
   @override
@@ -505,9 +508,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  U8Array65536 dco_decode_u_8_array_65536(dynamic raw) {
+  U8Array32768 dco_decode_u_8_array_32768(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
-    return U8Array65536(dco_decode_list_prim_u_8_strict(raw));
+    return U8Array32768(dco_decode_list_prim_u_8_strict(raw));
   }
 
   @protected
@@ -586,10 +589,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  U8Array65536 sse_decode_u_8_array_65536(SseDeserializer deserializer) {
+  U8Array32768 sse_decode_u_8_array_32768(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
-    return U8Array65536(inner);
+    return U8Array32768(inner);
   }
 
   @protected
@@ -669,7 +672,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_u_8_array_65536(U8Array65536 self, SseSerializer serializer) {
+  void sse_encode_u_8_array_32768(U8Array32768 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(self.inner, serializer);
   }

@@ -1,5 +1,15 @@
 part of 'shell.dart';
 
+const List<(List<int>, Color, String)> renderTypes = [
+  ([5, 7], Color(0xFF66BB6A), 'Metadata'),
+  ([1], Color(0xFFFBC02D), 'Lines'),
+  ([2], Color(0xFFEF5350), 'Note'),
+  ([4], Color(0xFFAB47BC), 'Touch'),
+  ([3, 6], Color(0xFF26C6DA), 'Splash'),
+  ([8, 9, 10], Color(0xFF8D6E63), 'Block areas'),
+  ([0], Color(0xFF90A4AE), 'Free'),
+];
+
 class _ShellSideMenu extends StatelessWidget {
   final _PhigrosChartPlayerShellViewModel viewModel;
   final Function() quitCallback;
@@ -94,14 +104,8 @@ class _ShellSideMenu extends StatelessWidget {
                     ),
                   ),
                 ),
-                ValueListenableBuilder(
-                  valueListenable: controller.logBufferUsage,
-                  builder: (_, bufferUsage, _) => ValueListenableBuilder(
-                    valueListenable: viewModel.bufferSize,
-                    builder: (_, bufferSize, _) => LinearProgressIndicator(
-                      value: bufferSize != 0 ? bufferUsage / bufferSize : 0,
-                    ),
-                  ),
+                _RenderTypeUsageBar(
+                  renderTypeBytes: controller.logRenderTypeByteCounts,
                 ),
                 const Divider(),
                 ValueListenableBuilder(
@@ -141,6 +145,21 @@ class _ShellSideMenu extends StatelessWidget {
                       controller.setAutoPlay(
                         v ? !viewModel.isLocked.value : true,
                       );
+                    },
+                  ),
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.ignoreBlockArea,
+                  builder: (_, ignoreBlockArea, _) => SwitchListTile(
+                    title: const Text("忽略噪域"),
+                    subtitle: Text(
+                      ignoreBlockArea ? "这不是外挂？" : "锁屏可打时，噪域将会阻断判定",
+                    ),
+                    value: ignoreBlockArea,
+                    onChanged: (v) {
+                      phasetida.resetTouchState();
+                      viewModel.ignoreBlockArea.value = v;
+                      controller.setIgnoreBlockArea(v);
                     },
                   ),
                 ),
@@ -207,6 +226,158 @@ class _ShellSideMenu extends StatelessWidget {
         children: [
           Text(label, style: theme.textTheme.bodyLarge),
           Text(value, style: theme.textTheme.titleMedium),
+        ],
+      ),
+    );
+  }
+}
+
+class _RenderTypeUsageBar extends StatelessWidget {
+  final ValueNotifier<List<int>> renderTypeBytes;
+
+  const _RenderTypeUsageBar({required this.renderTypeBytes});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<int>>(
+      valueListenable: renderTypeBytes,
+      builder: (context, counts, _) {
+        final totalUsage = counts.fold<int>(0, (sum, count) => sum + count);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildBar(context, counts, totalUsage, true),
+            const SizedBox(height: 4),
+            _buildBar(context, counts, totalUsage, false),
+            const SizedBox(height: 8),
+            _buildLegend(context, counts, totalUsage),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildBar(
+    BuildContext context,
+    List<int> counts,
+    int totalUsage,
+    bool showFree,
+  ) {
+    final borderRadius = BorderRadius.circular(4);
+    if (totalUsage <= 0) {
+      return Container(
+        height: 8,
+        decoration: BoxDecoration(
+          color: Theme.of(context).dividerColor,
+          borderRadius: borderRadius,
+        ),
+      );
+    }
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: SizedBox(
+        height: 8,
+        child: Row(
+          children: [
+            for (final (i, type) in renderTypes.indexed)
+              if (_countAt(counts, i) != 0 &&
+                  (showFree || !type.$1.contains(0)))
+                Expanded(
+                  flex: _countAt(counts, i),
+                  child: ColoredBox(
+                    color: type.$2,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLegend(BuildContext context, List<int> counts, int totalUsage) {
+    final theme = Theme.of(context);
+    final nameStyle = theme.textTheme.bodySmall?.copyWith(fontSize: 12);
+    final valueStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 11,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 180,
+        mainAxisExtent: 40,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 6,
+      ),
+      itemCount: renderTypes.length,
+      itemBuilder: (context, index) {
+        final count = _countAt(counts, index);
+        final percent = totalUsage > 0 ? count / totalUsage * 100 : 0.0;
+        return _buildLegendItem(
+          context,
+          index,
+          count,
+          percent,
+          nameStyle,
+          valueStyle,
+        );
+      },
+    );
+  }
+
+  int _countAt(List<int> counts, int index) {
+    return index < counts.length ? counts[index] : 0;
+  }
+
+  Widget _buildLegendItem(
+    BuildContext context,
+    int type,
+    int count,
+    double percent,
+    TextStyle? nameStyle,
+    TextStyle? valueStyle,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).dividerColor.withAlpha(24),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: renderTypes[type].$2,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              renderTypes[type].$3,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: nameStyle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('$count B', maxLines: 1, style: valueStyle),
+              Text(
+                '${percent.toStringAsFixed(1)}%',
+                maxLines: 1,
+                style: valueStyle,
+              ),
+            ],
+          ),
         ],
       ),
     );

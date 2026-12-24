@@ -360,12 +360,14 @@ fn wire__crate__api__phasetida__tick_lines_impl(
             let api_time_in_second = <f64>::sse_decode(&mut deserializer);
             let api_delta_time_in_second = <f64>::sse_decode(&mut deserializer);
             let api_auto = <bool>::sse_decode(&mut deserializer);
+            let api_ignore_block_area = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let output_ok = Result::<_, ()>::Ok(crate::api::phasetida::tick_lines(
                     api_time_in_second,
                     api_delta_time_in_second,
                     api_auto,
+                    api_ignore_block_area,
                 ))?;
                 Ok(output_ok)
             })())
@@ -484,7 +486,7 @@ impl SseDecode for u8 {
     }
 }
 
-impl SseDecode for [u8; 65536] {
+impl SseDecode for [u8; 32768] {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <Vec<u8>>::sse_decode(deserializer);
@@ -612,7 +614,7 @@ impl SseEncode for u8 {
     }
 }
 
-impl SseEncode for [u8; 65536] {
+impl SseEncode for [u8; 32768] {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<u8>>::sse_encode(

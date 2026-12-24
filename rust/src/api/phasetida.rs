@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use phasetida_core::BufferWithCursor;
 
-const BUFFER_SIZE: usize = 65536;
+const BUFFER_SIZE: usize = 32768;
 
 thread_local! {
     static CHART: RefCell<Option<phasetida_core::Chart>> = const { RefCell::new(None) };
@@ -37,8 +37,8 @@ pub fn load_level(json: String, recalculate: bool) -> Result<(f64, f64, i32, u32
 }
 
 #[flutter_rust_bridge::frb(sync)]
-pub fn tick_lines(time_in_second: f64, delta_time_in_second: f64, auto: bool) -> [u8; 65536] {
-    phasetida_core::tick_all(time_in_second, delta_time_in_second, auto);
+pub fn tick_lines(time_in_second: f64, delta_time_in_second: f64, auto: bool, ignore_block_area: bool) -> [u8; 32768] {
+    phasetida_core::tick_all(time_in_second, delta_time_in_second, auto, ignore_block_area);
     BUFFER.with_borrow_mut(|it| {
         it.cursor = 0;
         phasetida_core::process_state_to_drawable(it);

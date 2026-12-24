@@ -21,14 +21,16 @@ String greet({required String name}) =>
   recalculate: recalculate,
 );
 
-U8Array65536 tickLines({
+U8Array32768 tickLines({
   required double timeInSecond,
   required double deltaTimeInSecond,
   required bool auto,
+  required bool ignoreBlockArea,
 }) => RustLib.instance.api.crateApiPhasetidaTickLines(
   timeInSecond: timeInSecond,
   deltaTimeInSecond: deltaTimeInSecond,
   auto: auto,
+  ignoreBlockArea: ignoreBlockArea,
 );
 
 void setWorldSize({required double width, required double height}) => RustLib
@@ -72,14 +74,14 @@ void resetTouchState() =>
 
 void clearStates() => RustLib.instance.api.crateApiPhasetidaClearStates();
 
-class U8Array65536 extends NonGrowableListView<int> {
-  static const arraySize = 65536;
+class U8Array32768 extends NonGrowableListView<int> {
+  static const arraySize = 32768;
 
   @internal
   Uint8List get inner => _inner;
   final Uint8List _inner;
 
-  U8Array65536(this._inner) : assert(_inner.length == arraySize), super(_inner);
+  U8Array32768(this._inner) : assert(_inner.length == arraySize), super(_inner);
 
-  U8Array65536.init() : this(Uint8List(arraySize));
+  U8Array32768.init() : this(Uint8List(arraySize));
 }

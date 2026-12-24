@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +44,7 @@ class _PhigrosChartPlayerShellViewModel {
   ValueNotifier<double?> abStart = ValueNotifier(null);
   ValueNotifier<double?> abEnd = ValueNotifier(null);
   ValueNotifier<bool> enableTouch = ValueNotifier(true);
+  ValueNotifier<bool> ignoreBlockArea = ValueNotifier(false);
   ValueNotifier<bool> highlight = ValueNotifier(true);
   ValueNotifier<bool> hitSound = ValueNotifier(true);
   ValueNotifier<int> formatVersion = ValueNotifier(-1);

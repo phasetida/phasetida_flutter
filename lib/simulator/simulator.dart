@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
+import 'package:phasetida_flutter/shell/shell.dart';
 import 'package:phasetida_flutter/simulator/atlas.dart';
 import 'package:phasetida_flutter/simulator/input_container.dart';
 import 'package:phasetida_flutter/src/rust/api/phasetida.dart' as phasetida;
@@ -50,6 +51,9 @@ class PhigrosSimulatorRenderController {
   ValueNotifier<double> logScore = ValueNotifier(0);
   ValueNotifier<double> logAccurate = ValueNotifier(0);
   ValueNotifier<int> logBufferUsage = ValueNotifier(0);
+  ValueNotifier<List<int>> logRenderTypeByteCounts = ValueNotifier(
+    List<int>.filled(11, 0),
+  );
   ValueNotifier<bool> isLoading = ValueNotifier(true);
   ValueNotifier<String?> loadError = ValueNotifier(null);
   ValueNotifier<String?> soundError = ValueNotifier(null);
@@ -82,6 +86,10 @@ class PhigrosSimulatorRenderController {
   void setAutoPlay(bool auto) {
     _painterController?._auto = auto;
     phasetida.resetTouchState();
+  }
+
+  void setIgnoreBlockArea(bool ignoreBlockArea) {
+    _painterController?._ignoreBlockArea = ignoreBlockArea;
   }
 
   void setHighlight(bool highlight) {
@@ -353,6 +361,9 @@ class _PhigrosSimulatorRenderWidgetState
       widget.controller.logAccurate.value = painterController.logAccurate ?? 0;
       widget.controller.logBufferUsage.value =
           painterController.logBufferUsage ?? 0;
+      widget.controller.logRenderTypeByteCounts.value = List<int>.of(
+        painterController.logRenderTypeByteCounts ?? const <int>[],
+      );
     })..start();
     painterController.setupTime();
     widget.controller.setSpeed(1.0);

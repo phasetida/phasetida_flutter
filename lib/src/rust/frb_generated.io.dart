@@ -48,7 +48,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_8(dynamic raw);
 
   @protected
-  U8Array65536 dco_decode_u_8_array_65536(dynamic raw);
+  U8Array32768 dco_decode_u_8_array_32768(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
@@ -86,7 +86,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
-  U8Array65536 sse_decode_u_8_array_65536(SseDeserializer deserializer);
+  U8Array32768 sse_decode_u_8_array_32768(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
@@ -128,7 +128,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_u_8_array_65536(U8Array65536 self, SseSerializer serializer);
+  void sse_encode_u_8_array_32768(U8Array32768 self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);

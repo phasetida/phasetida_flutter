@@ -19,6 +19,7 @@ class PainterController {
   double? logScore;
   double? logAccurate;
   int? logBufferUsage;
+  List<int>? logRenderTypeByteCounts;
 
   double worldWidth = 1920.0;
   double worldHeight = 1080.0;
@@ -36,6 +37,7 @@ class PainterController {
 
   bool _paused = false;
   bool _auto = true;
+  bool _ignoreBlockArea = false;
   bool _showHighlight = true;
   bool _blockAreaDebug = false;
 
@@ -116,7 +118,8 @@ class _Painter extends CustomPainter {
 
   late final ui.Paint _linePainter;
   late final ui.Paint _backgroundPainter;
-  late final ui.Paint _clickPaint;
+  late final ui.Paint _clickPaintEnabled;
+  late final ui.Paint _clickPaintDisabled;
   late final ui.Paint _noteAtlasPaint;
   late final ui.Paint _clickAtlasPaint;
   late final ui.Paint _splashAtlasPaint;
@@ -138,8 +141,12 @@ class _Painter extends CustomPainter {
     _backgroundPainter = ui.Paint()
       ..style = PaintingStyle.fill
       ..color = Color.fromARGB(255, 0, 0, 0);
-    _clickPaint = ui.Paint()
+    _clickPaintEnabled = ui.Paint()
       ..color = Color.fromARGB(128, 255, 255, 255)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    _clickPaintDisabled = ui.Paint()
+      ..color = Color.fromARGB(128, 217, 69, 69)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5;
     _noteAtlasPaint = ui.Paint()..shader = controller.noteAtlas.shader;
@@ -167,6 +174,7 @@ class _Painter extends CustomPainter {
       timeInSecond: time,
       deltaTimeInSecond: deltaTime,
       auto: controller._auto,
+      ignoreBlockArea: controller._ignoreBlockArea,
     );
     controller._lastTime = time;
 
@@ -190,13 +198,14 @@ class _Painter extends CustomPainter {
 
     final data = ByteData.sublistView(buffer.inner);
     var offset = 0;
+    final renderTypeByteCounts = List<int>.filled(renderTypes.length, 0);
     final noteBatch = _SpriteBatch();
     final clickBatch = _SpriteBatch();
     final splashBatch = _SpriteBatch();
     final blockAreaBatch = _VertexesBatch();
     final lines = <_Line>[];
     final blockAreaStokeLines = <_Line>[];
-    final touches = <Offset>[];
+    final touches = <(Offset, bool)>[];
     final blockAreaPoints = <_BlockAreaIndexPoint>[];
     while (true) {
       final renderType = data.getUint8(offset);
@@ -204,8 +213,9 @@ class _Painter extends CustomPainter {
       if (renderType == 0) {
         break;
       }
+      final recordStartOffset = offset - 1;
       switch (renderType) {
-        case 1:
+        case 1: // Line
           final x1 = data.getFloat32(offset, Endian.little);
           final y1 = data.getFloat32(offset + 4, Endian.little);
           final x2 = data.getFloat32(offset + 8, Endian.little);
@@ -225,7 +235,7 @@ class _Painter extends CustomPainter {
               viewport.projectSize(10.0),
             ),
           );
-        case 2:
+        case 2: // Note
           final noteType = data.getUint8(offset);
           final x = data.getFloat32(offset + 1, Endian.little);
           final y = data.getFloat32(offset + 5, Endian.little);
@@ -248,7 +258,7 @@ class _Painter extends CustomPainter {
             verticalScale,
             _whiteArgb,
           );
-        case 3:
+        case 3: // Clicks
           final x = data.getFloat32(offset, Endian.little);
           final y = data.getFloat32(offset + 4, Endian.little);
           final frame = data.getUint8(offset + 8);
@@ -264,13 +274,14 @@ class _Painter extends CustomPainter {
             clickScale,
             tintType == 0 ? _perfectArgb : _goodArgb,
           );
-        case 4:
+        case 4: // Touches
           final x = data.getFloat32(offset, Endian.little);
           final y = data.getFloat32(offset + 4, Endian.little);
-          offset += 8;
+          final disabled = data.getUint8(offset + 8);
+          offset += 9;
           final (px, py) = viewport.project(x, y);
-          touches.add(Offset(px, py));
-        case 5:
+          touches.add((Offset(px, py), disabled != 0));
+        case 5: // Combo
           final combo = data.getUint32(offset, Endian.little);
           final maxCombo = data.getUint32(offset + 4, Endian.little);
           final score = data.getFloat32(offset + 8, Endian.little);
@@ -280,7 +291,7 @@ class _Painter extends CustomPainter {
           controller.logMaxCombo = maxCombo;
           controller.logScore = score;
           controller.logAccurate = accurate;
-        case 6:
+        case 6: // Splash
           final x = data.getFloat32(offset, Endian.little);
           final y = data.getFloat32(offset + 4, Endian.little);
           final frame = data.getUint8(offset + 8);
@@ -296,13 +307,13 @@ class _Painter extends CustomPainter {
             splashScale,
             tintType == 0 ? _perfectArgb : _goodArgb,
           );
-        case 7:
+        case 7: // Sounds
           final tapSound = data.getUint8(offset);
           final dragSound = data.getUint8(offset + 1);
           final flickSound = data.getUint8(offset + 2);
           offset += 3;
           controller.soundTick(tapSound, dragSound, flickSound);
-        case 8:
+        case 8: // Block area vertexes
           final timeState = data.getInt8(offset);
           final vertexLen = data.getUint32(offset + 1, Endian.little);
           final vertexIndexLen = data.getUint32(offset + 5, Endian.little);
@@ -351,7 +362,7 @@ class _Painter extends CustomPainter {
             paint.color.toARGB32(),
             paint,
           );
-        case 9:
+        case 9: // Block area strokes
           final stokeWidth = data.getFloat32(offset, Endian.little);
           final positionLen = data.getUint32(offset + 4, Endian.little);
           offset += 8;
@@ -368,34 +379,42 @@ class _Painter extends CustomPainter {
             }
             blockAreaStokeLines.add(
               _Line(
-                vertexes[i - 2],
-                vertexes[i - 1],
-                vertexes[i],
-                vertexes[i + 1],
+                viewport.projectSize(vertexes[i - 2]),
+                viewport.projectSize(vertexes[i - 1]),
+                viewport.projectSize(vertexes[i]),
+                viewport.projectSize(vertexes[i + 1]),
                 _blockAreaStokeArgb,
                 viewport.projectSize(stokeWidth * 1.0),
               ),
             );
           }
           offset += positionLen;
-        case 10:
+        case 10: // Block area debug
           final blockAreaIndex = data.getUint32(offset, Endian.little);
           final blockAreaX = data.getFloat32(offset + 4, Endian.little);
           final blockAreaY = data.getFloat32(offset + 8, Endian.little);
           offset += 12;
-          if (!controller._blockAreaDebug) {
-            continue;
+          if (controller._blockAreaDebug) {
+            final (x, y) = viewport.project(blockAreaX, blockAreaY);
+            blockAreaPoints.add(_BlockAreaIndexPoint(x, y, blockAreaIndex));
           }
-          final (x, y) = viewport.project(blockAreaX, blockAreaY);
-          blockAreaPoints.add(_BlockAreaIndexPoint(x, y, blockAreaIndex));
         default:
           throw Exception(
             "phasetida: unknown rendType: $renderType at $offset",
           );
       }
+      renderTypeByteCounts[renderTypes.indexWhere(
+            (it) => it.$1.contains(renderType),
+          )] +=
+          offset - recordStartOffset;
       controller.logBufferUsage = offset;
       controller.logTime = time;
     }
+    renderTypeByteCounts[renderTypes.indexWhere((it) => it.$1.contains(0))] =
+        phasetida.getBufferSize().toInt() - offset;
+    controller.logRenderTypeByteCounts = renderTypeByteCounts;
+    controller.logBufferUsage = offset;
+    controller.logTime = time;
     _drawLines(canvas, lines);
     _drawSpriteBatch(canvas, noteBatch, _noteAtlasPaint);
     _drawSpriteBatch(canvas, clickBatch, _clickAtlasPaint);
@@ -403,8 +422,12 @@ class _Painter extends CustomPainter {
     _drawVertexBatch(canvas, blockAreaBatch);
     _drawLines(canvas, blockAreaStokeLines);
     _drawPoints(canvas, blockAreaPoints);
-    for (final touch in touches) {
-      canvas.drawCircle(touch, 75, _clickPaint);
+    for (final (touch, disabled) in touches) {
+      canvas.drawCircle(
+        touch,
+        75,
+        disabled ? _clickPaintDisabled : _clickPaintEnabled,
+      );
     }
   }
 
