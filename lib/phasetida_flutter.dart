@@ -6,7 +6,7 @@ import 'package:phasetida_flutter/src/rust/frb_generated.dart';
 export 'shell/shell.dart' show PhigrosChartPlayerShellWidget;
 export 'simulator/simulator.dart' show PhigrosSimulatorRenderWidget;
 
-const String phasetidaFlutterVersion = "0.4.0";
+const String phasetidaFlutterVersion = "0.4.1";
 const String phasetidaCoreVersion = "0.2.0";
 
 class PhasetidaFlutter {
